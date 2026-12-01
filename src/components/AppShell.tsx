@@ -7,12 +7,12 @@ import {
   BookOpenText,
   Calendar,
   CalendarCheck2,
-  GraduationCap,
   LayoutDashboard,
   Menu,
   Sparkles,
   Wallet,
 } from "lucide-react";
+import { SharkTechLogo } from "./SharkTechLogo";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, color: "text-purple-400" },
@@ -56,12 +56,12 @@ export function AppShell({
       {/* Dark Bento Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[#13161c] border-r border-white/10">
         <div className="flex items-center gap-3 h-20 px-6 border-b border-white/10">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/20">
-            <GraduationCap className="w-5 h-5" />
-          </div>
+          <SharkTechLogo size={40} />
           <div>
             <div className="text-base font-bold tracking-tight text-white">EduPulse</div>
-            <div className="text-xs font-medium text-slate-400">Admin Portal</div>
+            <div className="text-xs font-semibold bg-gradient-to-r from-cyan-400 to-purple-400 bg-clip-text text-transparent">
+              sharkTech
+            </div>
           </div>
         </div>
 
