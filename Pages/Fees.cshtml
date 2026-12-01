@@ -1,0 +1,195 @@
+@page
+@using StudentPortal.Models
+@model FeesModel
+@{
+    ViewData["Title"] = "Fee Details & Ledger";
+}
+
+<!-- KPI Strip -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="rounded-2xl bg-[#161920] border border-white/10 p-4">
+        <div class="text-xs font-medium text-slate-400">Total Billed</div>
+        <div class="mt-1 text-2xl font-bold text-white">₹@Model.TotalBilled.ToString("N2")</div>
+    </div>
+    <div class="rounded-2xl bg-[#161920] border border-white/10 p-4">
+        <div class="text-xs font-medium text-emerald-400">Collected</div>
+        <div class="mt-1 text-2xl font-bold text-emerald-300">₹@Model.TotalCollected.ToString("N2")</div>
+    </div>
+    <div class="rounded-2xl bg-[#161920] border border-white/10 p-4">
+        <div class="text-xs font-medium text-amber-400">Outstanding Balance</div>
+        <div class="mt-1 text-2xl font-bold text-amber-300">₹@Model.TotalOutstanding.ToString("N2")</div>
+    </div>
+    <div class="rounded-2xl bg-[#161920] border border-white/10 p-4">
+        <div class="text-xs font-medium text-rose-400">Overdue Accounts</div>
+        <div class="mt-1 text-2xl font-bold text-rose-300">@Model.OverdueCount</div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+    <!-- Left 2 cols: Fee Table -->
+    <div class="xl:col-span-2 space-y-4">
+        <div class="rounded-2xl bg-[#161920] border border-white/10 p-4">
+            <form method="get" class="flex flex-wrap items-end gap-3">
+                <div class="flex-1 min-w-[200px]">
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Search Roll # / Student / Term</label>
+                    <input type="text" name="Search" value="@Model.Search" placeholder="e.g. 2026-10A-03 or Term 2"
+                           class="w-full rounded-xl bg-[#1c202a] border border-white/10 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Status</label>
+                    <select name="StatusFilter" class="rounded-xl bg-[#1c202a] border border-white/10 px-3 py-2 text-sm text-white">
+                        <option value="">All Statuses</option>
+                        @foreach (var st in Enum.GetNames<FeeStatus>())
+                        {
+                            <option value="@st" selected="@(Model.StatusFilter == st)">@st</option>
+                        }
+                    </select>
+                </div>
+                <button type="submit" class="rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2 text-sm font-medium text-white">Filter</button>
+            </form>
+        </div>
+
+        <div class="rounded-2xl bg-[#161920] border border-white/10 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-white/5 text-xs uppercase text-slate-400 border-b border-white/10">
+                        <tr>
+                            <th class="px-4 py-3 font-semibold">Student</th>
+                            <th class="px-4 py-3 font-semibold">Term &amp; Due</th>
+                            <th class="px-4 py-3 font-semibold">Payable / Paid</th>
+                            <th class="px-4 py-3 font-semibold">Balance</th>
+                            <th class="px-4 py-3 font-semibold">Status</th>
+                            <th class="px-4 py-3 font-semibold">Record Payment</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5">
+                        @if (Model.FeeRecords.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="6" class="px-4 py-10 text-center text-sm text-slate-400">
+                                    No fee records found. Issue a fee invoice using the form on the right.
+                                </td>
+                            </tr>
+                        }
+                        @foreach (var f in Model.FeeRecords)
+                        {
+                            var badgeClass = f.Status switch
+                            {
+                                FeeStatus.Paid => "bg-emerald-500/15 text-emerald-300",
+                                FeeStatus.Partial => "bg-sky-500/15 text-sky-300",
+                                FeeStatus.Overdue => "bg-rose-500/15 text-rose-300",
+                                _ => "bg-amber-500/15 text-amber-300"
+                            };
+                            <tr class="hover:bg-white/[0.02]">
+                                <td class="px-4 py-3.5">
+                                    <div class="font-mono text-xs font-semibold text-purple-300">@f.Student?.RollNumber</div>
+                                    <div class="font-medium text-white">@f.Student?.FullName</div>
+                                    <div class="text-xs text-slate-400">@f.Student?.ClassName</div>
+                                </td>
+                                <td class="px-4 py-3.5">
+                                    <div class="font-medium text-slate-200">@f.TermTitle</div>
+                                    <div class="text-xs text-slate-400">Due: @f.DueDate.ToString("MMM dd, yyyy")</div>
+                                    @if (!string.IsNullOrWhiteSpace(f.ReceiptNumber))
+                                    {
+                                        <div class="text-[11px] font-mono text-slate-500">@f.ReceiptNumber (@f.PaymentMethod)</div>
+                                    }
+                                </td>
+                                <td class="px-4 py-3.5 text-xs">
+                                    <div class="font-medium text-slate-200">₹@f.TotalPayable.ToString("N2")</div>
+                                    <div class="text-emerald-400">Paid: ₹@f.AmountPaid.ToString("N2")</div>
+                                </td>
+                                <td class="px-4 py-3.5 font-semibold @(f.BalanceDue > 0 ? "text-rose-400" : "text-slate-500")">
+                                    ₹@f.BalanceDue.ToString("N2")
+                                </td>
+                                <td class="px-4 py-3.5">
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold @badgeClass">
+                                        @f.Status
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3.5">
+                                    @if (f.BalanceDue > 0)
+                                    {
+                                        <form method="post" asp-page-handler="RecordPayment" class="flex items-center gap-1.5">
+                                            <input type="hidden" name="feeId" value="@f.Id" />
+                                            <input type="number" step="0.01" min="1" max="@f.BalanceDue" name="paymentAmount" value="@f.BalanceDue"
+                                                   class="w-20 rounded-lg bg-[#1c202a] border border-white/10 px-2 py-1 text-xs text-white" />
+                                            <select name="paymentMethod" class="rounded-lg bg-[#1c202a] border border-white/10 px-1.5 py-1 text-xs text-white">
+                                                <option value="UPI">UPI</option>
+                                                <option value="Card">Card</option>
+                                                <option value="Bank Transfer">Bank</option>
+                                                <option value="Cash">Cash</option>
+                                            </select>
+                                            <button type="submit" class="rounded-lg bg-gradient-to-r from-indigo-500 to-purple-500 px-2.5 py-1 text-xs font-semibold text-white hover:opacity-95">
+                                                Pay
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-xs text-slate-500">Settled</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right col: Create Fee Invoice -->
+    <div class="rounded-2xl bg-[#161920] border border-white/10 p-5 h-fit">
+        <h2 class="text-sm font-semibold text-white flex items-center gap-2 mb-4">
+            <i data-lucide="file-plus-2" class="w-4 h-4 text-purple-400"></i>
+            Create Fee Invoice
+        </h2>
+        <form method="post" asp-page-handler="AddInvoice" class="space-y-3.5">
+            <div>
+                <label class="block text-xs font-medium text-slate-400 mb-1">Student Roll Number *</label>
+                <input asp-for="NewFee.RollNumber" list="studentRolls" placeholder="e.g. 2026-10A-01" required
+                       class="w-full rounded-xl bg-[#1c202a] border border-white/10 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none" />
+                <datalist id="studentRolls">
+                    @foreach (var s in Model.Students)
+                    {
+                        <option value="@s.RollNumber">@s.FullName (@s.ClassName)</option>
+                    }
+                </datalist>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-400 mb-1">Term / Fee Title *</label>
+                <input asp-for="NewFee.TermTitle" required
+                       class="w-full rounded-xl bg-[#1c202a] border border-white/10 px-3 py-2 text-sm text-white focus:border-purple-500 focus:outline-none" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Tuition (₹)</label>
+                    <input asp-for="NewFee.TuitionAmount" type="number" step="0.01"
+                           class="w-full rounded-xl bg-[#1c202a] border border-white/10 px-2.5 py-2 text-sm text-white" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Lab (₹)</label>
+                    <input asp-for="NewFee.AdditionalFees" type="number" step="0.01"
+                           class="w-full rounded-xl bg-[#1c202a] border border-white/10 px-2.5 py-2 text-sm text-white" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Discount (₹)</label>
+                    <input asp-for="NewFee.DiscountAmount" type="number" step="0.01"
+                           class="w-full rounded-xl bg-[#1c202a] border border-white/10 px-2.5 py-2 text-sm text-white" />
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-400 mb-1">Due Date</label>
+                <input asp-for="NewFee.DueDate" type="date"
+                       class="w-full rounded-xl bg-[#1c202a] border border-white/10 px-3 py-2 text-sm text-white" />
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-400 mb-1">Notes</label>
+                <input asp-for="NewFee.Notes" placeholder="Optional remarks"
+                       class="w-full rounded-xl bg-[#1c202a] border border-white/10 px-3 py-2 text-sm text-white placeholder-slate-500" />
+            </div>
+            <button type="submit" class="w-full rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-purple-500/20 hover:opacity-95 transition-opacity">
+                Issue Fee Invoice
+            </button>
+        </form>
+    </div>
+</div>
