@@ -4,10 +4,10 @@ import { useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { feeBalanceDue, feeTotalPayable, usePortal } from "@/lib/store";
 import { FeeStatus } from "@/lib/types";
-import { AlertCircle, CheckCircle2, FilePlus2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, FilePlus2, MessageSquareText } from "lucide-react";
 
 export default function FeesPage() {
-  const { students, fees, addFeeInvoice, recordFeePayment } = usePortal();
+  const { students, fees, addFeeInvoice, recordFeePayment, sendSms } = usePortal();
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -240,6 +240,31 @@ export default function FeesPage() {
                                   className="rounded-lg bg-gradient-to-r from-indigo-500 to-purple-500 px-2.5 py-1 text-xs font-semibold text-white hover:opacity-95 cursor-pointer"
                                 >
                                   Pay
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Send Fee Reminder SMS"
+                                  onClick={async () => {
+                                    if (!student?.guardianPhone) {
+                                      setToast({ type: "err", text: "No guardian phone on file for this student." });
+                                      return;
+                                    }
+                                    const res = await sendSms({
+                                      to: student.guardianPhone,
+                                      category: "Fee Reminder",
+                                      rollNumber: student.rollNumber,
+                                      studentName: student.fullName,
+                                      message: `EduPulse Fee Reminder: ₹${balance.toLocaleString("en-IN")} is due for ${student.fullName} (Roll #${student.rollNumber}) — ${f.termTitle}. Due date: ${f.dueDate}.`,
+                                    });
+                                    setToast(
+                                      res.ok
+                                        ? { type: "ok", text: `Fee reminder SMS ${res.status} to ${student.guardianPhone}.` }
+                                        : { type: "err", text: res.error || "SMS failed." }
+                                    );
+                                  }}
+                                  className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2 py-1 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/20 cursor-pointer"
+                                >
+                                  <MessageSquareText className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             ) : (

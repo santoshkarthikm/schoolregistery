@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { feeBalanceDue, usePortal } from "@/lib/store";
 import { Complaint, ComplaintStatus } from "@/lib/types";
-import { AlertCircle, Bot, CheckCircle2, RefreshCw, Sparkles } from "lucide-react";
+import { AlertCircle, Bot, CheckCircle2, MessageSquareText, RefreshCw, Sparkles } from "lucide-react";
 
 export default function ComplaintsPage() {
   const {
@@ -15,6 +15,7 @@ export default function ComplaintsPage() {
     addComplaint,
     updateComplaintAnalysis,
     updateComplaintStatus,
+    sendSms,
   } = usePortal();
 
   const [rollFilter, setRollFilter] = useState("");
@@ -231,13 +232,40 @@ export default function ComplaintsPage() {
                       <div className="text-xs text-slate-200 bg-[#13161c]/90 rounded-lg p-3 border border-white/10">
                         <div className="flex items-center justify-between mb-1">
                           <span className="font-semibold text-white">Suggested Parent Response:</span>
-                          <button
-                            type="button"
-                            onClick={() => navigator.clipboard.writeText(c.llmSuggestedResponse)}
-                            className="text-[11px] font-medium text-pink-400 hover:underline cursor-pointer"
-                          >
-                            Copy
-                          </button>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!st?.guardianPhone) {
+                                  setToast({ type: "err", text: "No guardian phone on file for this student." });
+                                  return;
+                                }
+                                const res = await sendSms({
+                                  to: st.guardianPhone,
+                                  category: "Complaint",
+                                  rollNumber: c.rollNumber,
+                                  studentName: st.fullName,
+                                  message: c.llmSuggestedResponse,
+                                });
+                                setToast(
+                                  res.ok
+                                    ? { type: "ok", text: `Complaint response SMS ${res.status} to ${st.guardianPhone}.` }
+                                    : { type: "err", text: res.error || "SMS failed." }
+                                );
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-400 hover:underline cursor-pointer"
+                            >
+                              <MessageSquareText className="w-3 h-3" />
+                              Send SMS
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => navigator.clipboard.writeText(c.llmSuggestedResponse)}
+                              className="text-[11px] font-medium text-pink-400 hover:underline cursor-pointer"
+                            >
+                              Copy
+                            </button>
+                          </div>
                         </div>
                         <div className="whitespace-pre-line leading-relaxed text-slate-300">
                           {c.llmSuggestedResponse}

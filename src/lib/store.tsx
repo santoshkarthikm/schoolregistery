@@ -9,6 +9,8 @@ import {
   DiaryEntry,
   FeeRecord,
   FeeStatus,
+  SmsCategory,
+  SmsLog,
   Student,
 } from "./types";
 
@@ -18,6 +20,7 @@ interface PortalData {
   fees: FeeRecord[];
   diary: DiaryEntry[];
   complaints: Complaint[];
+  smsLogs: SmsLog[];
 }
 
 const EMPTY_DATA: PortalData = {
@@ -26,6 +29,7 @@ const EMPTY_DATA: PortalData = {
   fees: [],
   diary: [],
   complaints: [],
+  smsLogs: [],
 };
 
 const STORAGE_KEY = "edupulse_portal_v1";
@@ -64,6 +68,13 @@ interface PortalContextValue extends PortalData {
     >
   ) => void;
   updateComplaintStatus: (id: string, status: ComplaintStatus) => void;
+  sendSms: (input: {
+    to: string;
+    message: string;
+    category: SmsCategory;
+    rollNumber?: string;
+    studentName?: string;
+  }) => Promise<{ ok: boolean; status: string; provider: string; error?: string }>;
 }
 
 const PortalContext = createContext<PortalContextValue | null>(null);
@@ -76,7 +87,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        setData(JSON.parse(raw));
+        setData({ ...EMPTY_DATA, ...JSON.parse(raw) });
       }
     } catch {
       // ignore corrupt storage
@@ -240,6 +251,44 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  const sendSms = async (input: {
+    to: string;
+    message: string;
+    category: SmsCategory;
+    rollNumber?: string;
+    studentName?: string;
+  }) => {
+    try {
+      const res = await fetch("/api/sms/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      const json = await res.json();
+      const log: SmsLog = {
+        id: crypto.randomUUID(),
+        to: input.to.trim(),
+        rollNumber: input.rollNumber,
+        studentName: input.studentName,
+        category: input.category,
+        message: input.message.trim(),
+        provider: json.provider || "SMS",
+        status: json.ok ? json.status : "Failed",
+        sid: json.sid,
+        createdAt: new Date().toISOString(),
+      };
+      persist((prev) => ({ ...prev, smsLogs: [log, ...(prev.smsLogs ?? [])] }));
+      return {
+        ok: Boolean(json.ok),
+        status: log.status,
+        provider: log.provider,
+        error: json.error,
+      };
+    } catch {
+      return { ok: false, status: "Failed", provider: "Network", error: "Network error" };
+    }
+  };
+
   return (
     <PortalContext.Provider
       value={{
@@ -255,6 +304,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
         addComplaint,
         updateComplaintAnalysis,
         updateComplaintStatus,
+        sendSms,
       }}
     >
       {children}

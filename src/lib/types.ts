@@ -64,3 +64,18 @@ export interface Complaint {
   llmProvider: string;
   createdAt: string;
 }
+
+export type SmsCategory = "Attendance" | "Fee Reminder" | "Diary" | "Complaint" | "Custom";
+
+export interface SmsLog {
+  id: string;
+  to: string;
+  rollNumber?: string;
+  studentName?: string;
+  category: SmsCategory;
+  message: string;
+  provider: string;
+  status: "Sent" | "Simulated" | "Failed";
+  sid?: string;
+  createdAt: string;
+}

@@ -9,6 +9,7 @@ import {
   CalendarCheck2,
   LayoutDashboard,
   Menu,
+  MessageSquareText,
   Sparkles,
   Wallet,
 } from "lucide-react";
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { href: "/fees", label: "Fees", icon: Wallet, color: "text-pink-400" },
   { href: "/diary", label: "Daily Diary", icon: BookOpenText, color: "text-sky-400" },
   { href: "/complaints", label: "Complaints & LLM", icon: Sparkles, color: "text-violet-400" },
+  { href: "/sms", label: "SMS Center", icon: MessageSquareText, color: "text-cyan-400" },
 ];
 
 export function AppShell({

@@ -5,12 +5,12 @@ import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { feeBalanceDue, usePortal } from "@/lib/store";
 import { AttendanceStatus } from "@/lib/types";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, MessageSquareText } from "lucide-react";
 
 const STATUSES: AttendanceStatus[] = ["Present", "Absent", "Late", "Excused"];
 
 export default function AttendancePage() {
-  const { students, attendance, fees, saveAttendance } = usePortal();
+  const { students, attendance, fees, saveAttendance, sendSms } = usePortal();
 
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [classFilter, setClassFilter] = useState("");
@@ -71,6 +71,32 @@ export default function AttendancePage() {
     );
     setSavedMsg(`Attendance register saved for ${selectedDate} (${filteredStudents.length} students).`);
     setTimeout(() => setSavedMsg(""), 3500);
+  };
+
+  const notifyAbsentSms = async () => {
+    const targets = filteredStudents.filter((s) => {
+      const st = draft[s.id]?.status ?? "Present";
+      return (st === "Absent" || st === "Late") && s.guardianPhone.trim().length > 0;
+    });
+    if (targets.length === 0) {
+      setSavedMsg("No Absent/Late students with a guardian phone number found.");
+      setTimeout(() => setSavedMsg(""), 3500);
+      return;
+    }
+    let count = 0;
+    for (const s of targets) {
+      const st = draft[s.id]?.status ?? "Absent";
+      const res = await sendSms({
+        to: s.guardianPhone,
+        category: "Attendance",
+        rollNumber: s.rollNumber,
+        studentName: s.fullName,
+        message: `EduPulse Alert: ${s.fullName} (Roll #${s.rollNumber}) was marked ${st} on ${selectedDate}.`,
+      });
+      if (res.ok) count++;
+    }
+    setSavedMsg(`Sent ${count} SMS alert(s) to Absent/Late guardians.`);
+    setTimeout(() => setSavedMsg(""), 4000);
   };
 
   return (
@@ -145,7 +171,15 @@ export default function AttendancePage() {
             <h2 className="text-sm font-semibold text-white">Roll Call — {selectedDate}</h2>
             <p className="text-xs text-slate-400">Mark attendance status and save changes to the register.</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={notifyAbsentSms}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/20 cursor-pointer"
+            >
+              <MessageSquareText className="w-3.5 h-3.5" />
+              Notify Absent (SMS)
+            </button>
             <button
               type="button"
               onClick={markAllPresent}
